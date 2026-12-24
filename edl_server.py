@@ -170,6 +170,29 @@ class EDLRequestHandler(BaseHTTPRequestHandler):
             dept = (qs.get("department") or [""])[0]
             return self._send_json(200, {"leaderboard": db.get_leaderboard(dept)})
 
+        if path == "/api/edl/admin/users":
+            user = self._current_user()
+            if not user or user["role"] not in ("admin", "faculty"):
+                return self._send_json(403, {"error": "Faculty or Admin access required."})
+            dept = (qs.get("department") or [""])[0]
+            role_f = (qs.get("role") or [""])[0]
+            return self._send_json(200, db.admin_list_all_users(dept, role_f))
+
+        if path.startswith("/api/edl/admin/users/") and path.endswith("/progress"):
+            user = self._current_user()
+            if not user or user["role"] not in ("admin", "faculty"):
+                return self._send_json(403, {"error": "Faculty or Admin access required."})
+            parts = path.strip("/").split("/")
+            if len(parts) == 6:
+                try:
+                    tid = int(parts[4])
+                except ValueError:
+                    return self._send_json(400, {"error": "Invalid user ID."})
+                detail = db.admin_get_user_progress_detail(tid)
+                if not detail:
+                    return self._send_json(404, {"error": "User not found."})
+                return self._send_json(200, detail)
+
         if path == "/api/edl/admin/students":
             user = self._current_user()
             if not user or user["role"] not in ("admin", "faculty"):
@@ -247,6 +270,46 @@ class EDLRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/edl/ai-test":
             cfg = self._effective_ai_config(body)
             return self._send_json(200, edl_ai.test_connection(cfg))
+
+        if path == "/api/edl/admin/users/create":
+            if user["role"] != "admin":
+                return self._send_json(403, {"error": "Only Admin can add users."})
+            created, err = db.admin_create_user(
+                body.get("username", ""),
+                body.get("password", ""),
+                body.get("full_name", ""),
+                body.get("role", "student"),
+                body.get("department", ""),
+                body.get("prn", ""),
+                body.get("division", "A"),
+            )
+            if err:
+                return self._send_json(400, {"error": err})
+            return self._send_json(200, {"created": True, "user": created})
+
+        if path == "/api/edl/admin/users/password":
+            if user["role"] != "admin":
+                return self._send_json(403, {"error": "Only Admin can update user passwords."})
+            try:
+                tid = int(body.get("user_id"))
+            except Exception:
+                return self._send_json(400, {"error": "Valid user_id is required."})
+            ok, err = db.admin_update_user_password(tid, body.get("new_password", ""))
+            if not ok:
+                return self._send_json(400, {"error": err})
+            return self._send_json(200, {"updated": True})
+
+        if path == "/api/edl/admin/users/delete":
+            if user["role"] != "admin":
+                return self._send_json(403, {"error": "Only Admin can delete users."})
+            try:
+                tid = int(body.get("user_id"))
+            except Exception:
+                return self._send_json(400, {"error": "Valid user_id is required."})
+            ok, err = db.admin_delete_user(tid, user["id"])
+            if not ok:
+                return self._send_json(400, {"error": err})
+            return self._send_json(200, {"deleted": True})
 
         if path == "/api/edl/admin/ai-settings":
             if user["role"] != "admin":

@@ -933,3 +933,203 @@ def get_admin_students_overview(department: str = "") -> dict:
         }
     finally:
         conn.close()
+
+
+def admin_list_all_users(department: str = "", role_filter: str = "") -> dict:
+    ensure_db()
+    conn = get_conn()
+    try:
+        clauses = []
+        params = []
+        if department:
+            clauses.append("u.department = ?")
+            params.append(department)
+        if role_filter in ("student", "faculty", "admin"):
+            clauses.append("u.role = ?")
+            params.append(role_filter)
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        rows = conn.execute(
+            f"""
+            SELECT u.id, u.username, u.full_name, u.role, u.department, u.prn, u.division, u.xp, u.rank_title, u.created_at,
+                   COALESCE(SUM(CASE WHEN p.completed = 1 THEN 1 ELSE 0 END), 0) AS modules_completed,
+                   COALESCE(SUM(CASE WHEN p.gamified_done = 1 THEN 1 ELSE 0 END), 0) AS games_completed,
+                   COALESCE(SUM(CASE WHEN p.reflection_passed = 1 THEN 1 ELSE 0 END), 0) AS reflections_passed
+            FROM edl_users u
+            LEFT JOIN edl_module_progress p ON u.id = p.user_id
+            {where}
+            GROUP BY u.id, u.username, u.full_name, u.role, u.department, u.prn, u.division, u.xp, u.rank_title, u.created_at
+            ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'faculty' THEN 1 ELSE 2 END, u.xp DESC, u.created_at DESC
+            """,
+            params,
+        ).fetchall()
+
+        users = []
+        for r in rows:
+            d = dict(r)
+            ms = conn.execute(
+                "SELECT AVG(score) AS avg_mindset FROM edl_mindset_scores WHERE user_id = ?",
+                (d["id"],),
+            ).fetchone()
+            d["avg_mindset"] = round(float(ms["avg_mindset"] or 35), 1)
+            users.append(d)
+
+        dept_rows = conn.execute(
+            """
+            SELECT department, COUNT(*) AS student_count, ROUND(AVG(xp), 1) AS avg_xp
+            FROM edl_users WHERE role = 'student'
+            GROUP BY department ORDER BY avg_xp DESC
+            """
+        ).fetchall()
+
+        return {
+            "total_users": len(users),
+            "db_info": db_backend_info(),
+            "departments_summary": [
+                {
+                    "department": d["department"],
+                    "student_count": int(d["student_count"]),
+                    "avg_xp": float(d["avg_xp"] or 0),
+                }
+                for d in dept_rows
+            ],
+            "users": users,
+        }
+    finally:
+        conn.close()
+
+
+def admin_create_user(
+    username: str,
+    password: str,
+    full_name: str,
+    role: str,
+    department: str,
+    prn: str = "",
+    division: str = "A",
+) -> tuple[dict | None, str | None]:
+    ensure_db()
+    username = (username or "").strip().lower()
+    full_name = (full_name or "").strip()
+    role = (role or "student").strip().lower()
+    prn = (prn or "").strip().upper()
+    division = (division or "A").strip().upper()[:6]
+
+    if role not in ("student", "faculty", "admin"):
+        return None, "Role must be student, faculty, or admin."
+    if len(username) < 3 or " " in username:
+        return None, "Username must be at least 3 characters with no spaces."
+    if len(password or "") < 6:
+        return None, "Password must be at least 6 characters."
+    if not full_name:
+        return None, "Full name is required."
+    if department not in SAKEC_DEPARTMENTS:
+        department = SAKEC_DEPARTMENTS[0]
+
+    conn = get_conn()
+    try:
+        existing = conn.execute("SELECT id FROM edl_users WHERE username = ?", (username,)).fetchone()
+        if existing:
+            return None, f"Username '{username}' already exists."
+        now = utc_now()
+        uid = conn.insert_returning_id(
+            """
+            INSERT INTO edl_users (username, password_hash, full_name, role, department, prn, division, xp, rank_title, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Curious Explorer', ?)
+            """,
+            (username, hash_password(password), full_name, role, department, prn, division, now),
+        )
+        _init_user_learning_rows(conn, uid, unlock_all=(role in ("admin", "faculty")))
+        conn.commit()
+        return get_user_by_id(uid), None
+    finally:
+        conn.close()
+
+
+def admin_update_user_password(target_user_id: int, new_password: str) -> tuple[bool, str | None]:
+    ensure_db()
+    if len(new_password or "") < 6:
+        return False, "New password must be at least 6 characters."
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM edl_users WHERE id = ?", (target_user_id,)).fetchone()
+        if not row:
+            return False, "User not found."
+        conn.execute(
+            "UPDATE edl_users SET password_hash = ? WHERE id = ?",
+            (hash_password(new_password), target_user_id),
+        )
+        conn.commit()
+        return True, None
+    finally:
+        conn.close()
+
+
+def admin_delete_user(target_user_id: int, acting_admin_id: int) -> tuple[bool, str | None]:
+    ensure_db()
+    if int(target_user_id) == int(acting_admin_id):
+        return False, "You cannot delete your own currently signed-in Admin account."
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id, username FROM edl_users WHERE id = ?", (target_user_id,)).fetchone()
+        if not row:
+            return False, "User not found."
+        conn.execute("DELETE FROM edl_users WHERE id = ?", (target_user_id,))
+        conn.commit()
+        return True, None
+    finally:
+        conn.close()
+
+
+def admin_get_user_progress_detail(target_user_id: int) -> dict | None:
+    ensure_db()
+    conn = get_conn()
+    try:
+        user = conn.execute("SELECT * FROM edl_users WHERE id = ?", (target_user_id,)).fetchone()
+        if not user:
+            return None
+        user_dict = _public_user(dict(user))
+        prog_rows = conn.execute(
+            "SELECT * FROM edl_module_progress WHERE user_id = ? ORDER BY module_id ASC",
+            (target_user_id,),
+        ).fetchall()
+        prog_map = {r["module_id"]: dict(r) for r in prog_rows}
+
+        refl_rows = conn.execute(
+            "SELECT module_id, entry_text, followup_answer, score, passed, updated_at FROM edl_reflections WHERE user_id = ?",
+            (target_user_id,),
+        ).fetchall()
+        refl_map = {r["module_id"]: dict(r) for r in refl_rows}
+
+        mindset_rows = conn.execute(
+            "SELECT trait_key, score FROM edl_mindset_scores WHERE user_id = ?",
+            (target_user_id,),
+        ).fetchall()
+        ms_map = {r["trait_key"]: r["score"] for r in mindset_rows}
+
+        modules_detail = []
+        for m in MODULES:
+            p = prog_map.get(m["id"], {})
+            rf = refl_map.get(m["id"])
+            modules_detail.append({
+                "id": m["id"],
+                "code": m["code"],
+                "title": m["title"],
+                "unlocked": bool(p.get("unlocked")),
+                "gamified_done": bool(p.get("gamified_done")),
+                "mcq_score": p.get("mcq_score", 0),
+                "mcq_passed": bool(p.get("mcq_passed")),
+                "reflection_score": p.get("reflection_score", 0),
+                "reflection_passed": bool(p.get("reflection_passed")),
+                "sjt_passed": bool(p.get("sjt_passed")),
+                "completed": bool(p.get("completed")),
+                "completed_at": p.get("completed_at", ""),
+                "reflection_excerpt": (rf["entry_text"][:180] + ("..." if len(rf["entry_text"]) > 180 else "")) if rf and rf.get("entry_text") else "",
+            })
+
+        return {
+            "user": user_dict,
+            "mindset": [{"key": t["key"], "label": t["label"], "score": ms_map.get(t["key"], 35)} for t in MINDSET_TRAITS],
+            "modules": modules_detail,
+        }
+    finally:
+        conn.close()
