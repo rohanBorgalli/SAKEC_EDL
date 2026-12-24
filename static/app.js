@@ -897,7 +897,7 @@ async function loadAdminAnalytics() {
   const data = await api("/api/edl/admin/users" + qs);
   const dbBadge = document.getElementById("adminDbBadge");
   if (dbBadge && data.db_info) {
-    const isCloud = data.db_info.backend === "postgres";
+    const isCloud = data.db_info.backend !== "sqlite";
     dbBadge.textContent = (isCloud ? "☁️ " : "💾 ") + data.db_info.label;
     dbBadge.className = "mod-status " + (isCloud ? "status-done" : "status-open");
   }
