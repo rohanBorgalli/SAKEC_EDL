@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sakec-sy-edl-platform
+    runtime: python
+    plan: free
+    buildCommand: "pip install -r requirements.txt && python3 -m py_compile edl_server.py edl_database.py edl_ai.py edl_curriculum.py"
+    startCommand: "python3 edl_server.py"
+    healthCheckPath: "/health"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: EDL_SECRET_KEY
+        generateValue: true
+      - key: EDL_AI_PROVIDER
+        value: "builtin"
+      - key: EDL_PARAM_SHAVAK_URL
+        value: "http://10.10.1.50:11434/v1"

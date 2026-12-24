@@ -1,0 +1,2 @@
+# Cloud PostgreSQL (Supabase) driver — pre-built binary wheels for fast Render deploys
+psycopg[binary]>=3.2.0
