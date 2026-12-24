@@ -11,6 +11,7 @@ const STATE = {
   activeModule: null,
   activeModuleState: null,
   localAi: JSON.parse(localStorage.getItem("sakec_edl_ai_cfg") || "null"),
+  aiMode: "platform",
 };
 
 function esc(str) {
@@ -59,15 +60,15 @@ async function init() {
 }
 
 function populateDepartmentSelects(depts) {
+  const opts = depts.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
   const reg = document.getElementById("regDept");
+  const addDept = document.getElementById("addDept");
   const lb = document.getElementById("lbDeptFilter");
   const adm = document.getElementById("adminDeptFilter");
-  if (reg) {
-    reg.innerHTML = depts.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
-  }
-  const extraOpts = depts.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
-  if (lb) lb.innerHTML = `<option value="">All 8 SAKEC Departments</option>` + extraOpts;
-  if (adm) adm.innerHTML = `<option value="">All 8 SAKEC Departments</option>` + extraOpts;
+  if (reg) reg.innerHTML = opts;
+  if (addDept) addDept.innerHTML = opts;
+  if (lb) lb.innerHTML = `<option value="">All 8 SAKEC Departments</option>` + opts;
+  if (adm) adm.innerHTML = `<option value="">All 8 SAKEC Departments</option>` + opts;
 }
 
 /* ==================== AUTH ==================== */
@@ -141,8 +142,10 @@ function enterApp() {
   document.getElementById("authScreen").classList.add("hidden");
   document.getElementById("appShell").classList.remove("hidden");
   const isStaff = STATE.user && (STATE.user.role === "admin" || STATE.user.role === "faculty");
+  const isAdmin = STATE.user && STATE.user.role === "admin";
   document.getElementById("navAdmin").classList.toggle("hidden", !isStaff);
-  document.getElementById("btnSavePlatformAi").classList.toggle("hidden", !(STATE.user && STATE.user.role === "admin"));
+  document.getElementById("btnSavePlatformAi").classList.toggle("hidden", !isAdmin);
+  document.getElementById("btnToggleAddUser").classList.toggle("hidden", !isAdmin);
   syncAiSettingsForm();
   showView("journey");
 }
@@ -177,6 +180,13 @@ async function loadDashboard() {
   document.getElementById("statRank").textContent = data.user.rank_title;
   const pct = Math.round((data.completed_count / data.total_modules) * 100);
   document.getElementById("dashProgressFill").style.width = `${pct}%`;
+
+  const hint = document.getElementById("pathUnlockHint");
+  if (hint) {
+    hint.textContent = data.user.role === "student"
+      ? "Pass all 3 Mastery Gates in each module to unlock the next"
+      : "Faculty/Admin Preview Mode: all 10 modules are open for you (SY Students unlock modules sequentially)";
+  }
 
   const badgeStrip = document.getElementById("badgeStrip");
   badgeStrip.innerHTML = data.badges.length
@@ -302,7 +312,6 @@ function renderActiveModule() {
   document.getElementById("modBannerSub").textContent = m.subtitle;
   document.getElementById("modPolicyPill").textContent = m.policy_anchor;
 
-  // 1. Theory & Examples
   document.getElementById("theoryContainer").innerHTML = (m.theory || [])
     .map((t) => `<div class="theory-block"><h4>${esc(t.heading)}</h4><p>${esc(t.body)}</p></div>`)
     .join("");
@@ -310,7 +319,6 @@ function renderActiveModule() {
     .map((e) => `<div class="example-card"><h5>🌍 ${esc(e.title)}</h5><p>${esc(e.story)}</p></div>`)
     .join("");
 
-  // 2. Gamified Lab + Interactive Live Simulators
   const g = m.gamified_lab;
   document.getElementById("gameTitle").textContent = g.title;
   document.getElementById("gameInstructions").textContent = g.instructions;
@@ -328,12 +336,13 @@ function renderActiveModule() {
     ? `<div class="alert alert-success">✓ Gamified Hands-On Quest completed &amp; saved! You can update your entry anytime.</div>`
     : "";
 
-  // 3. AI Tutor
-  const activeProv = (STATE.localAi && STATE.localAi.provider) || (STATE.dashboard?.platform_ai?.provider) || "builtin";
-  document.getElementById("tutorEngineBadge").textContent = `AI Engine: ${activeProv.toUpperCase()}`;
+  const isByok = Boolean(STATE.localAi && STATE.localAi.provider);
+  const activeProv = isByok ? STATE.localAi.provider : (STATE.dashboard?.platform_ai?.provider || "builtin");
+  document.getElementById("tutorEngineBadge").textContent = isByok
+    ? `Your Key: ${activeProv.toUpperCase()}`
+    : `Platform LLM: ${activeProv.toUpperCase()}`;
   renderTutorChats(st.chats || []);
 
-  // 4. Gate 1 MCQs
   const mcqBadge = document.getElementById("mcqStatusBadge");
   mcqBadge.textContent = p.mcq_passed ? `✓ Cleared (${p.mcq_score}%)` : "Pending (Need ≥75%)";
   mcqBadge.className = "mod-status " + (p.mcq_passed ? "status-done" : "status-open");
@@ -351,7 +360,6 @@ function renderActiveModule() {
   `).join("");
   document.getElementById("mcqResult").innerHTML = "";
 
-  // 5. Gate 2 Reflection
   const reflBadge = document.getElementById("reflStatusBadge");
   reflBadge.textContent = p.reflection_passed ? `✓ Cleared (${p.reflection_score}/20)` : "Pending (2-Turn Socratic)";
   reflBadge.className = "mod-status " + (p.reflection_passed ? "status-done" : "status-open");
@@ -369,7 +377,6 @@ function renderActiveModule() {
     ? renderRubricHtml(refl.rubric || {}, refl.score, refl.feedback, refl.passed)
     : "";
 
-  // 5b. Gate 3 Mindset SJT
   const sjtBadge = document.getElementById("sjtStatusBadge");
   sjtBadge.textContent = p.sjt_passed ? "✓ Cleared" : "Pending";
   sjtBadge.className = "mod-status " + (p.sjt_passed ? "status-done" : "status-open");
@@ -640,16 +647,37 @@ async function submitSjt() {
   }
 }
 
-/* ==================== AI ENGINE SETTINGS ==================== */
+/* ==================== AI ENGINE SETTINGS (AVAILABLE LLM vs OWN API KEY) ==================== */
 function syncAiSettingsForm() {
   const plat = STATE.dashboard?.platform_ai || STATE.meta?.platform_ai || { provider: "builtin", base_url: "" };
-  document.getElementById("platformAiSummary").textContent = `Platform Default: ${(plat.provider || "builtin").toUpperCase()}${plat.model ? " (" + plat.model + ")" : ""}`;
-  const active = STATE.localAi || plat;
-  document.getElementById("aiProvider").value = active.provider || "builtin";
-  document.getElementById("aiModel").value = active.model || "";
-  document.getElementById("aiBaseUrl").value = active.base_url || plat.base_url || "http://10.10.1.50:11434/v1";
-  document.getElementById("aiApiKey").value = (STATE.localAi && STATE.localAi.api_key) || "";
+  document.getElementById("platformAiSummary").textContent = `Available Platform LLM: ${(plat.provider || "builtin").toUpperCase()}${plat.model ? " (" + plat.model + ")" : ""}`;
+  const hasLocal = Boolean(STATE.localAi && STATE.localAi.provider);
+  const isAdmin = Boolean(STATE.user && STATE.user.role === "admin");
+
+  document.getElementById("aiProvider").value = (hasLocal ? STATE.localAi.provider : plat.provider) || "groq";
+  document.getElementById("aiModel").value = (hasLocal ? STATE.localAi.model : plat.model) || "";
+  document.getElementById("aiBaseUrl").value = (hasLocal ? STATE.localAi.base_url : plat.base_url) || "http://10.10.1.50:11434/v1";
+  document.getElementById("aiApiKey").value = (hasLocal && STATE.localAi.api_key) || "";
   onProviderChange();
+  setAiMode(hasLocal ? "byok" : "platform", isAdmin);
+}
+
+function setAiMode(mode, forceShowFieldsForAdmin = false) {
+  STATE.aiMode = mode;
+  const isByok = mode === "byok";
+  const isAdmin = forceShowFieldsForAdmin || Boolean(STATE.user && STATE.user.role === "admin");
+
+  document.getElementById("modeCardPlatform").style.borderColor = isByok ? "#e2e8f0" : "#0b1f3a";
+  document.getElementById("modeCardByok").style.borderColor = isByok ? "#0b1f3a" : "#e2e8f0";
+  document.getElementById("modeBadgePlatform").textContent = isByok ? "Available" : "Selected";
+  document.getElementById("modeBadgePlatform").className = "mod-status " + (isByok ? "status-open" : "status-done");
+  document.getElementById("modeBadgeByok").textContent = isByok ? "Selected" : "Optional";
+  document.getElementById("modeBadgeByok").className = "mod-status " + (isByok ? "status-done" : "status-open");
+
+  // Students only see API key inputs when choosing BYOK; Admin always sees them to configure Platform-Wide Default
+  document.getElementById("aiConfigFields").classList.toggle("hidden", !isByok && !isAdmin);
+  document.getElementById("btnUsePlatformNow").classList.toggle("hidden", isByok);
+  document.getElementById("btnSaveMyByok").classList.toggle("hidden", !isByok);
 }
 
 function onProviderChange() {
@@ -667,19 +695,29 @@ function collectAiForm() {
   };
 }
 
+function usePlatformAiNow() {
+  STATE.localAi = null;
+  localStorage.removeItem("sakec_edl_ai_cfg");
+  const plat = STATE.dashboard?.platform_ai || { provider: "builtin" };
+  document.getElementById("aiTestResult").innerHTML = `<div class="alert alert-success">✓ Switched to <strong>Available Platform LLM (${esc((plat.provider || "builtin").toUpperCase())})</strong>. No personal API key required!</div>`;
+}
+
 function saveLocalAiConfig() {
   STATE.localAi = collectAiForm();
   localStorage.setItem("sakec_edl_ai_cfg", JSON.stringify(STATE.localAi));
-  document.getElementById("aiTestResult").innerHTML = `<div class="alert alert-success">Saved for your browser session! Active provider: <strong>${esc(STATE.localAi.provider.toUpperCase())}</strong>.</div>`;
+  document.getElementById("aiTestResult").innerHTML = `<div class="alert alert-success">✓ Your personal API key settings are active for this browser! Provider: <strong>${esc(STATE.localAi.provider.toUpperCase())}</strong>.</div>`;
 }
 
 async function testAiConnection() {
   const box = document.getElementById("aiTestResult");
   box.innerHTML = `<div class="alert alert-warn">Testing connection...</div>`;
   try {
+    const payload = STATE.aiMode === "byok" || (STATE.user && STATE.user.role === "admin")
+      ? { ai_config: collectAiForm() }
+      : {};
     const res = await api("/api/edl/ai-test", {
       method: "POST",
-      body: JSON.stringify({ ai_config: collectAiForm() }),
+      body: JSON.stringify(payload),
     });
     if (res.ok) {
       box.innerHTML = `<div class="alert alert-success">✓ Connected to <strong>${esc(res.provider)}</strong> (${esc(res.model)})<br/>Reply: ${esc(res.reply)}</div>`;
@@ -702,13 +740,13 @@ async function savePlatformAiConfig() {
     STATE.localAi = null;
     localStorage.removeItem("sakec_edl_ai_cfg");
     syncAiSettingsForm();
-    box.innerHTML = `<div class="alert alert-success">✓ Platform-wide default LLM updated for all SAKEC SY students!</div>`;
+    box.innerHTML = `<div class="alert alert-success">✓ Platform-wide Available LLM updated for all SAKEC SY students!</div>`;
   } catch (e) {
     box.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
   }
 }
 
-/* ==================== LEADERBOARD & ADMIN ==================== */
+/* ==================== LEADERBOARD ==================== */
 async function loadLeaderboard() {
   const dept = document.getElementById("lbDeptFilter").value;
   const q = dept ? `?department=${encodeURIComponent(dept)}` : "";
@@ -726,16 +764,144 @@ async function loadLeaderboard() {
   `).join("") || `<tr><td colspan="7" style="text-align:center; color:#64748b;">No SY students found for this filter yet.</td></tr>`;
 }
 
+/* ==================== FACULTY & ADMIN: USER MANAGEMENT & PROGRESS ==================== */
+function toggleAddUserForm() {
+  const box = document.getElementById("adminAddUserBox");
+  box.classList.toggle("hidden");
+  document.getElementById("adminAddUserMsg").innerHTML = "";
+}
+
+async function handleAdminCreateUser(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById("adminAddUserMsg");
+  msg.innerHTML = "";
+  try {
+    const res = await api("/api/edl/admin/users/create", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: document.getElementById("addFullName").value,
+        role: document.getElementById("addRole").value,
+        department: document.getElementById("addDept").value,
+        prn: document.getElementById("addPrn").value,
+        division: document.getElementById("addDiv").value,
+        username: document.getElementById("addUsername").value,
+        password: document.getElementById("addPassword").value,
+      }),
+    });
+    document.getElementById("adminAddUserForm").reset();
+    document.getElementById("addDiv").value = "A";
+    msg.innerHTML = `<div class="alert alert-success">✓ Created ${esc(res.user.role)} account <strong>@${esc(res.user.username)}</strong> (${esc(res.user.full_name)}).</div>`;
+    loadAdminAnalytics();
+  } catch (e) {
+    msg.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+async function adminResetPassword(userId, username) {
+  const newPwd = prompt(`Enter new password for @${username} (minimum 6 characters):`);
+  if (newPwd === null) return;
+  if (newPwd.length < 6) {
+    alert("Password must be at least 6 characters.");
+    return;
+  }
+  const msg = document.getElementById("adminActionMsg");
+  try {
+    await api("/api/edl/admin/users/password", {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId, new_password: newPwd }),
+    });
+    msg.innerHTML = `<div class="alert alert-success">✓ Password updated successfully for <strong>@${esc(username)}</strong>.</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+async function adminDeleteUser(userId, username) {
+  if (!confirm(`Delete user @${username} and all their progress records permanently?`)) return;
+  const msg = document.getElementById("adminActionMsg");
+  try {
+    await api("/api/edl/admin/users/delete", {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    });
+    msg.innerHTML = `<div class="alert alert-success">✓ Deleted user <strong>@${esc(username)}</strong>.</div>`;
+    document.getElementById("adminProgressDetail").classList.add("hidden");
+    loadAdminAnalytics();
+  } catch (e) {
+    msg.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+async function adminViewProgress(userId) {
+  const panel = document.getElementById("adminProgressDetail");
+  panel.classList.remove("hidden");
+  panel.innerHTML = "Loading detailed progress...";
+  try {
+    const d = await api(`/api/edl/admin/users/${userId}/progress`);
+    const u = d.user;
+    const mindsetPills = (d.mindset || [])
+      .map((t) => `<span class="gate-pill pass">${esc(t.label)}: <strong>${t.score}/100</strong></span>`)
+      .join(" ");
+    const modRows = (d.modules || []).map((m) => `
+      <tr>
+        <td><strong>${esc(m.code)}</strong> — ${esc(m.title)}</td>
+        <td>${m.completed ? "✅ Mastered" : (m.unlocked ? "🔓 Open" : "🔒 Locked")}</td>
+        <td>${m.gamified_done ? "✓ Done" : "—"}</td>
+        <td>${m.mcq_passed ? `✓ ${m.mcq_score}%` : `${m.mcq_score || 0}%`}</td>
+        <td>${m.reflection_passed ? `✓ ${m.reflection_score}/20` : `${m.reflection_score || 0}/20`}</td>
+        <td>${m.sjt_passed ? "✓ Passed" : "—"}</td>
+        <td style="font-size:0.78rem; color:#475569;">${esc(m.reflection_excerpt || "—")}</td>
+      </tr>
+    `).join("");
+
+    panel.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="color:#0b1f3a;">Progress Report: ${esc(u.full_name)} (@${esc(u.username)})</h4>
+          <div style="font-size:0.82rem; color:#64748b;">${esc(u.department)} &bull; PRN: ${esc(u.prn || "—")} &bull; ${esc(u.rank_title)} (${u.xp} XP)</div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('adminProgressDetail').classList.add('hidden')">Close</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">${mindsetPills}</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Module</th>
+              <th>Status</th>
+              <th>Gamified Lab</th>
+              <th>Gate 1: MCQ</th>
+              <th>Gate 2: Reflection</th>
+              <th>Gate 3: Mindset</th>
+              <th>Latest Reflection Excerpt</th>
+            </tr>
+          </thead>
+          <tbody>${modRows}</tbody>
+        </table>
+      </div>
+    `;
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (e) {
+    panel.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
 async function loadAdminAnalytics() {
   const dept = document.getElementById("adminDeptFilter").value;
-  const q = dept ? `?department=${encodeURIComponent(dept)}` : "";
-  const data = await api("/api/edl/admin/students" + q);
+  const roleF = document.getElementById("adminRoleFilter").value;
+  const params = new URLSearchParams();
+  if (dept) params.set("department", dept);
+  if (roleF) params.set("role", roleF);
+  const qs = params.toString() ? "?" + params.toString() : "";
+
+  const data = await api("/api/edl/admin/users" + qs);
   const dbBadge = document.getElementById("adminDbBadge");
   if (dbBadge && data.db_info) {
     const isCloud = data.db_info.backend === "postgres";
     dbBadge.textContent = (isCloud ? "☁️ " : "💾 ") + data.db_info.label;
     dbBadge.className = "mod-status " + (isCloud ? "status-done" : "status-open");
   }
+
   document.getElementById("adminDeptCards").innerHTML = (data.departments_summary || []).map((d) => `
     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
       <div style="font-size:0.78rem; color:#64748b; font-weight:600;">${esc(d.department)}</div>
@@ -743,18 +909,37 @@ async function loadAdminAnalytics() {
     </div>
   `).join("");
 
-  document.getElementById("adminBody").innerHTML = (data.students || []).map((s) => `
-    <tr>
-      <td><strong>${esc(s.full_name)}</strong><div style="font-size:0.76rem; color:#64748b;">@${esc(s.username)}</div></td>
-      <td>${esc(s.prn || "—")}</td>
-      <td>${esc(s.department)} (Div ${esc(s.division)})</td>
-      <td>${esc(s.rank_title)}<div style="font-size:0.76rem; color:#b47b14; font-weight:700;">${s.xp} XP</div></td>
-      <td>${s.modules_completed || 0} / 10</td>
-      <td>${s.games_completed || 0} / 10</td>
-      <td>${s.reflections_passed || 0} / 10</td>
-      <td><strong>${s.avg_mindset} / 100</strong></td>
-    </tr>
-  `).join("") || `<tr><td colspan="8" style="text-align:center; color:#64748b;">No SY student records yet.</td></tr>`;
+  const isAdmin = Boolean(STATE.user && STATE.user.role === "admin");
+  const myId = STATE.user ? STATE.user.id : -1;
+
+  document.getElementById("adminBody").innerHTML = (data.users || []).map((s) => {
+    const roleTag = s.role === "admin"
+      ? `<span class="mod-status status-done">ADMIN</span>`
+      : s.role === "faculty"
+      ? `<span class="mod-status status-open">FACULTY</span>`
+      : `<span class="mod-status status-lock">SY STUDENT</span>`;
+    const adminBtns = isAdmin
+      ? `<button class="btn btn-outline btn-sm" onclick="adminResetPassword(${s.id}, '${esc(s.username)}')">Password</button> ` +
+        (s.id !== myId
+          ? `<button class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fecaca;" onclick="adminDeleteUser(${s.id}, '${esc(s.username)}')">Delete</button>`
+          : "")
+      : "";
+    return `
+      <tr>
+        <td><strong>${esc(s.full_name)}</strong> ${roleTag}<div style="font-size:0.76rem; color:#64748b;">@${esc(s.username)}</div></td>
+        <td>${esc(s.prn || "—")}</td>
+        <td>${esc(s.department)} (Div ${esc(s.division)})</td>
+        <td>${esc(s.rank_title)}<div style="font-size:0.76rem; color:#b47b14; font-weight:700;">${s.xp} XP</div></td>
+        <td>${s.modules_completed || 0} / 10</td>
+        <td>${s.games_completed || 0} labs &bull; ${s.reflections_passed || 0} refl</td>
+        <td><strong>${s.avg_mindset} / 100</strong></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-primary btn-sm" onclick="adminViewProgress(${s.id})">Progress</button>
+          ${adminBtns}
+        </td>
+      </tr>
+    `;
+  }).join("") || `<tr><td colspan="8" style="text-align:center; color:#64748b;">No users found for this filter.</td></tr>`;
 }
 
 function downloadAdminCsv() {

@@ -29,11 +29,11 @@
           </div>
           <div class="feature-card">
             <strong>AI Mentor &amp; Multi-LLM Ready</strong>
-            <p>Supports SAKEC PARAM Shavak Deployed LLM, Groq, Google Gemini, OpenAI &amp; Built-in Offline Tutor.</p>
+            <p>Use SAKEC's Available Platform LLM (PARAM Shavak / Institutional AI) or bring your own API key.</p>
           </div>
           <div class="feature-card">
             <strong>Mastery-Gated Progression</strong>
-            <p>Unlock the next module by passing Scenario MCQs, 2-turn AI Reflection Journal &amp; Mindset SJT.</p>
+            <p>Module 1 opens first; unlock each next module by passing Scenario MCQs, AI Reflection &amp; Mindset SJT.</p>
           </div>
           <div class="feature-card">
             <strong>Live 6-Axis Mindset Radar</strong>
@@ -67,7 +67,7 @@
         <form id="loginForm" onsubmit="handleLogin(event)">
           <div class="form-group">
             <label for="loginUsername">Username</label>
-            <input id="loginUsername" type="text" placeholder="e.g., sy.student or rohan.borgalli" required />
+            <input id="loginUsername" type="text" placeholder="Enter your username" required />
           </div>
           <div class="form-group">
             <label for="loginPassword">Password</label>
@@ -111,11 +111,9 @@
           <div id="regError" class="alert alert-error hidden"></div>
         </form>
 
-        <div class="demo-box">
-          <strong>Quick Demo Access:</strong><br />
-          • SY Student: <code>sy.student</code> / <code>SakecSY@2026</code><br />
-          • Admin (Dr. Rohan Borgalli): <code>rohan.borgalli</code> / <code>SakecEDL@2026</code><br />
-          • Faculty Mentor: <code>faculty.edl</code> / <code>SakecFac@2026</code>
+        <div class="demo-box" style="text-align:center;">
+          New Second Year (SY) students can register anytime using <strong>SY Student Sign Up</strong> above.
+          Faculty &amp; Admin accounts are managed by the EDL Coordinator.
         </div>
       </div>
     </section>
@@ -191,7 +189,7 @@
 
         <div class="section-head">
           <h3>10-Module Competency-Gated Learning Path (SY Engineering)</h3>
-          <span style="font-size:0.84rem; color:#64748b;">Pass all 3 Mastery Gates in each module to unlock the next</span>
+          <span id="pathUnlockHint" style="font-size:0.84rem; color:#64748b;">Pass all 3 Mastery Gates in each module to unlock the next</span>
         </div>
         <div id="modulesGrid" class="modules-grid"></div>
       </section>
@@ -340,51 +338,76 @@
 
       <!-- VIEW 3: AI ENGINE CONFIGURATION -->
       <section id="view-ai" class="hidden">
-        <div class="card" style="max-width:860px; margin:0 auto;">
+        <div class="card" style="max-width:880px; margin:0 auto;">
           <div class="section-head">
             <div>
-              <h3>Multi-LLM AI Engine Settings</h3>
+              <h3>AI Mentor Engine — Available LLM or Your Own API Key</h3>
               <p style="font-size:0.86rem; color:#64748b;">
-                Connect to SAKEC's <strong>PARAM Shavak Deployed LLM</strong>, <strong>Groq</strong>,
-                <strong>Google Gemini</strong>, <strong>OpenAI</strong>, a custom OpenAI-compatible server,
-                or use the <strong>Built-in Offline SAKEC AI</strong>.
+                Use the <strong>Platform Available LLM</strong> ready out of the box, or connect
+                <strong>your own API key</strong> (Groq, Google Gemini, OpenAI, or PARAM Shavak) for richer, personalized mentoring.
               </p>
             </div>
             <span id="platformAiSummary" class="xp-pill" style="color:#0b1f3a; background:#fef6e4;"></span>
           </div>
 
-          <div class="form-row-2">
-            <div class="form-group">
-              <label for="aiProvider">LLM Provider</label>
-              <select id="aiProvider" onchange="onProviderChange()">
-                <option value="param_shavak">PARAM Shavak Deployed LLM (SAKEC On-Premise)</option>
-                <option value="groq">Groq (Llama 3.3 / Qwen — Auto Discovery)</option>
-                <option value="gemini">Google Gemini (Auto Model Discovery)</option>
-                <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
-                <option value="custom">Custom OpenAI-Compatible Endpoint</option>
-                <option value="builtin">Built-in Offline SAKEC AI (No Key Needed)</option>
-              </select>
+          <!-- Two Clear Mode Cards -->
+          <div class="form-row-2" style="margin-bottom:18px;">
+            <div id="modeCardPlatform" class="card" style="cursor:pointer; border-width:2px;" onclick="setAiMode('platform')">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:#0b1f3a;">Option 1: Use Available Platform LLM</strong>
+                <span id="modeBadgePlatform" class="mod-status status-done">Active</span>
+              </div>
+              <p style="font-size:0.83rem; color:#64748b; margin-top:6px;">
+                Zero setup required. Uses the default LLM configured by SAKEC (PARAM Shavak, institutional API, or Built-in Offline SAKEC AI).
+              </p>
             </div>
-            <div class="form-group">
-              <label for="aiModel">Model Name (leave blank for Auto-Discovery)</label>
-              <input id="aiModel" type="text" placeholder="e.g., llama3.3:70b, gemini-2.5-flash, gpt-4o-mini" />
+            <div id="modeCardByok" class="card" style="cursor:pointer; border-width:2px;" onclick="setAiMode('byok')">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:#0b1f3a;">Option 2: Use Your Own API Key (BYOK)</strong>
+                <span id="modeBadgeByok" class="mod-status status-open">Optional</span>
+              </div>
+              <p style="font-size:0.83rem; color:#64748b; margin-top:6px;">
+                Plug in your free Groq / Gemini or OpenAI key for faster, deeper AI Tutor &amp; Socratic Reflection responses. Stored only in your browser.
+              </p>
             </div>
           </div>
 
-          <div id="aiBaseUrlGroup" class="form-group">
-            <label for="aiBaseUrl">Server Base URL (PARAM Shavak / Custom Endpoint)</label>
-            <input id="aiBaseUrl" type="text" placeholder="e.g., http://10.10.1.50:11434/v1 or https://param-shavak.sakec.ac.in/v1" />
-          </div>
+          <!-- BYOK / Admin Provider Config Fields -->
+          <div id="aiConfigFields">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="aiProvider">LLM Provider</label>
+                <select id="aiProvider" onchange="onProviderChange()">
+                  <option value="groq">Groq (Free Tier Friendly — Auto Model Discovery)</option>
+                  <option value="gemini">Google Gemini (Auto Model Discovery)</option>
+                  <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
+                  <option value="param_shavak">PARAM Shavak Deployed LLM (SAKEC On-Premise)</option>
+                  <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+                  <option value="builtin">Built-in Offline SAKEC AI (No Key Needed)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="aiModel">Model Name (leave blank for Auto-Discovery)</label>
+                <input id="aiModel" type="text" placeholder="e.g., llama3.3:70b, gemini-2.5-flash, gpt-4o-mini" />
+              </div>
+            </div>
 
-          <div id="aiKeyGroup" class="form-group">
-            <label for="aiApiKey">API Key (optional for local PARAM Shavak; required for Groq/Gemini/OpenAI)</label>
-            <input id="aiApiKey" type="password" placeholder="Paste API key (stored locally in your browser unless Admin saves platform-wide)" />
+            <div id="aiBaseUrlGroup" class="form-group">
+              <label for="aiBaseUrl">Server Base URL (PARAM Shavak / Custom Endpoint)</label>
+              <input id="aiBaseUrl" type="text" placeholder="e.g., http://10.10.1.50:11434/v1 or https://param-shavak.sakec.ac.in/v1" />
+            </div>
+
+            <div id="aiKeyGroup" class="form-group">
+              <label for="aiApiKey">Your API Key (optional for local PARAM Shavak; required for Groq/Gemini/OpenAI)</label>
+              <input id="aiApiKey" type="password" placeholder="Paste API key (kept privately in your browser)" />
+            </div>
           </div>
 
           <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
-            <button class="btn btn-primary" onclick="saveLocalAiConfig()">Save My Session Settings</button>
+            <button id="btnUsePlatformNow" class="btn btn-primary" onclick="usePlatformAiNow()">Use Available Platform LLM</button>
+            <button id="btnSaveMyByok" class="btn btn-primary hidden" onclick="saveLocalAiConfig()">Save &amp; Activate My API Key</button>
             <button class="btn btn-outline" onclick="testAiConnection()">Test Live Connection</button>
-            <button id="btnSavePlatformAi" class="btn btn-gold hidden" onclick="savePlatformAiConfig()">Admin: Save as Platform-Wide Default</button>
+            <button id="btnSavePlatformAi" class="btn btn-gold hidden" onclick="savePlatformAiConfig()">Admin: Save as Platform-Wide Available LLM</button>
           </div>
           <div id="aiTestResult"></div>
         </div>
@@ -421,41 +444,107 @@
         </div>
       </section>
 
-      <!-- VIEW 5: FACULTY & ADMIN ANALYTICS -->
+      <!-- VIEW 5: FACULTY & ADMIN ANALYTICS + USER MANAGEMENT -->
       <section id="view-admin" class="hidden">
         <div class="card">
           <div class="section-head">
             <div>
-              <h3>Faculty &amp; Admin SY Cohort Analytics</h3>
-              <p style="font-size:0.84rem; color:#64748b;">Monitor competency mastery, gamified lab engagement, AI reflections, and mindset growth. <span id="adminDbBadge" class="mod-status status-open" style="margin-left:8px;"></span></p>
+              <h3>Faculty &amp; Admin — User Management &amp; Progress Analytics</h3>
+              <p style="font-size:0.84rem; color:#64748b;">
+                Add/remove users, reset passwords, and inspect detailed SY student module mastery &amp; mindset growth.
+                <span id="adminDbBadge" class="mod-status status-open" style="margin-left:8px;"></span>
+              </p>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <select id="adminDeptFilter" style="max-width:280px;" onchange="loadAdminAnalytics()">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <select id="adminRoleFilter" style="max-width:160px;" onchange="loadAdminAnalytics()">
+                <option value="">All Roles</option>
+                <option value="student">SY Students</option>
+                <option value="faculty">Faculty</option>
+                <option value="admin">Admin</option>
+              </select>
+              <select id="adminDeptFilter" style="max-width:260px;" onchange="loadAdminAnalytics()">
                 <option value="">All 8 SAKEC Departments</option>
               </select>
-              <button class="btn btn-gold btn-sm" onclick="downloadAdminCsv()">Download CSV Report</button>
+              <button id="btnToggleAddUser" class="btn btn-primary btn-sm hidden" onclick="toggleAddUserForm()">+ Add User</button>
+              <button class="btn btn-gold btn-sm" onclick="downloadAdminCsv()">Download CSV</button>
             </div>
           </div>
 
+          <!-- Admin Add New User Form -->
+          <div id="adminAddUserBox" class="hidden" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:18px; margin-bottom:18px;">
+            <h4 style="color:#0b1f3a; margin-bottom:12px;">Add New User (SY Student, Faculty, or Admin)</h4>
+            <form id="adminAddUserForm" onsubmit="handleAdminCreateUser(event)">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="addFullName">Full Name</label>
+                  <input id="addFullName" type="text" placeholder="e.g., Tanvi Patil" required />
+                </div>
+                <div class="form-group">
+                  <label for="addRole">Role</label>
+                  <select id="addRole">
+                    <option value="student">SY Student (Module 1 unlocked initially)</option>
+                    <option value="faculty">Faculty Mentor (All 10 modules previewable)</option>
+                    <option value="admin">Admin (Full management access)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="addDept">SAKEC Department</label>
+                  <select id="addDept"></select>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="addPrn">PRN / Staff ID</label>
+                    <input id="addPrn" type="text" placeholder="e.g., SY2026COMPS045" />
+                  </div>
+                  <div class="form-group">
+                    <label for="addDiv">Division</label>
+                    <input id="addDiv" type="text" value="A" placeholder="A / B" />
+                  </div>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="addUsername">Username</label>
+                  <input id="addUsername" type="text" placeholder="no spaces" required />
+                </div>
+                <div class="form-group">
+                  <label for="addPassword">Initial Password (min 6 chars)</label>
+                  <input id="addPassword" type="password" placeholder="••••••" required />
+                </div>
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button type="submit" class="btn btn-primary btn-sm">Create User</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddUserForm()">Cancel</button>
+              </div>
+              <div id="adminAddUserMsg"></div>
+            </form>
+          </div>
+
+          <div id="adminActionMsg" style="margin-bottom:12px;"></div>
           <div id="adminDeptCards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:12px; margin-bottom:18px;"></div>
 
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>SY Student</th>
-                  <th>PRN</th>
+                  <th>User &amp; Role</th>
+                  <th>PRN / ID</th>
                   <th>Department</th>
                   <th>Rank &amp; XP</th>
                   <th>Modules Mastered</th>
-                  <th>Labs Done</th>
-                  <th>Reflections</th>
+                  <th>Labs / Reflections</th>
                   <th>Avg Mindset</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="adminBody"></tbody>
             </table>
           </div>
+
+          <!-- Detailed Progress Inspector Panel -->
+          <div id="adminProgressDetail" class="hidden" style="margin-top:22px; background:#f8fafc; border:1.5px solid #0b1f3a; border-radius:14px; padding:18px;"></div>
         </div>
       </section>
     </main>
