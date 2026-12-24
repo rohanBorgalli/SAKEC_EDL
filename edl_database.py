@@ -443,6 +443,14 @@ def get_user_by_id(user_id: int) -> dict | None:
 
 
 # ==================== PLATFORM AI SETTINGS ====================
+def _env_llm_keys() -> dict:
+    return {
+        "groq": (os.environ.get("GROQ_API_KEY") or os.environ.get("EDL_GROQ_API_KEY") or "").strip().strip('"').strip("'"),
+        "gemini": (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or os.environ.get("EDL_GEMINI_API_KEY") or "").strip().strip('"').strip("'"),
+        "openai": (os.environ.get("OPENAI_API_KEY") or os.environ.get("EDL_OPENAI_API_KEY") or "").strip().strip('"').strip("'"),
+    }
+
+
 def get_platform_ai_settings(include_secret: bool = False) -> dict:
     ensure_db()
     if IS_SUPABASE_REST:
@@ -455,10 +463,40 @@ def get_platform_ai_settings(include_secret: bool = False) -> dict:
             cfg = json.loads(row["value"]) if row else _default_ai_dict()
         finally:
             conn.close()
-    if not include_secret:
+
+    env_keys = _env_llm_keys()
+    env_prov = (os.environ.get("EDL_AI_PROVIDER") or "").strip().lower()
+    env_generic_key = (os.environ.get("EDL_AI_API_KEY") or "").strip().strip('"').strip("'")
+
+    # Auto-activate Render Environment keys even if DB still has initial "builtin" row
+    if cfg.get("provider") in ("", "builtin", None):
+        if env_prov in ("groq", "gemini", "openai") and (env_keys.get(env_prov) or env_generic_key):
+            cfg["provider"] = env_prov
+            cfg["api_key"] = env_keys.get(env_prov) or env_generic_key
+        elif env_keys["groq"]:
+            cfg["provider"] = "groq"
+            cfg["api_key"] = env_keys["groq"]
+        elif env_keys["gemini"]:
+            cfg["provider"] = "gemini"
+            cfg["api_key"] = env_keys["gemini"]
+        elif env_keys["openai"]:
+            cfg["provider"] = "openai"
+            cfg["api_key"] = env_keys["openai"]
+    elif not cfg.get("api_key"):
+        # Fill missing key for selected provider from matching Render env var
+        p = cfg.get("provider")
+        if p in env_keys and env_keys[p]:
+            cfg["api_key"] = env_keys[p]
+        elif env_generic_key:
+            cfg["api_key"] = env_generic_key
+
+    env_flags = {k: bool(v) for k, v in env_keys.items()}
+    if include_secret:
+        cfg = {**cfg, "env_fallback_keys": env_keys, "env_keys_configured": env_flags}
+    else:
         has_key = bool(cfg.get("api_key"))
         masked = (cfg["api_key"][:4] + "..." + cfg["api_key"][-4:]) if len(cfg.get("api_key", "")) > 8 else ("••••" if has_key else "")
-        cfg = {**cfg, "api_key": "", "has_platform_key": has_key, "masked_key": masked}
+        cfg = {**cfg, "api_key": "", "has_platform_key": has_key, "masked_key": masked, "env_keys_configured": env_flags}
     return cfg
 
 

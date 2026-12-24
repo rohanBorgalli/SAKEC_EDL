@@ -190,15 +190,7 @@ def _call_gemini(api_key: str, model: str, system_prompt: str, messages: list[di
     return None, model or "gemini", last_err
 
 
-def call_llm(cfg: dict, system_prompt: str, messages: list[dict]) -> tuple[str | None, str, str, str | None]:
-    """
-    Returns (text_or_None, provider_used, model_used, error_or_None).
-    """
-    provider = (cfg.get("provider") or "builtin").strip().lower()
-    api_key = (cfg.get("api_key") or "").strip()
-    model = (cfg.get("model") or "").strip()
-    base_url = (cfg.get("base_url") or "").strip()
-
+def _call_single_provider(provider: str, api_key: str, model: str, base_url: str, system_prompt: str, messages: list[dict]) -> tuple[str | None, str, str, str | None]:
     if provider == "builtin":
         return None, "builtin", "sakec-edl-offline-v1", None
     if provider == "param_shavak":
@@ -225,6 +217,38 @@ def call_llm(cfg: dict, system_prompt: str, messages: list[dict]) -> tuple[str |
         text, used_model, err = _call_openai_compat(base_url, api_key, model, system_prompt, messages, "custom")
         return text, "custom", used_model, err
     return None, "builtin", "sakec-edl-offline-v1", None
+
+
+def call_llm(cfg: dict, system_prompt: str, messages: list[dict]) -> tuple[str | None, str, str, str | None]:
+    """
+    Returns (text_or_None, provider_used, model_used, error_or_None).
+    Automatically fails over across configured Render Environment keys (Groq <-> Gemini <-> OpenAI)
+    if the primary provider hits a rate limit or transient error.
+    """
+    provider = (cfg.get("provider") or "builtin").strip().lower()
+    api_key = (cfg.get("api_key") or "").strip()
+    model = (cfg.get("model") or "").strip()
+    base_url = (cfg.get("base_url") or "").strip()
+
+    text, used_prov, used_model, err = _call_single_provider(provider, api_key, model, base_url, system_prompt, messages)
+    if text or provider == "builtin":
+        return text, used_prov, used_model, err
+
+    # Automatic failover across backup Render Environment keys (if present)
+    fb_keys = cfg.get("env_fallback_keys") or {}
+    fallback_order = ["groq", "gemini", "openai"]
+    for alt in fallback_order:
+        if alt == provider:
+            continue
+        alt_key = (fb_keys.get(alt) or "").strip()
+        if not alt_key:
+            continue
+        alt_text, alt_prov, alt_model, alt_err = _call_single_provider(alt, alt_key, "", "", system_prompt, messages)
+        if alt_text:
+            return alt_text, alt_prov, alt_model, None
+        err = f"{used_prov}: {err} | {alt_prov}: {alt_err}"
+
+    return None, used_prov, used_model, err
 
 
 def test_connection(cfg: dict) -> dict:
