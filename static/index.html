@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAKEC SY Entrepreneurship Development Laboratory (EDL)</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- ==================== SPLIT-SCREEN LOGIN & REGISTRATION ==================== -->
+  <div id="authScreen" class="auth-shell">
+    <section class="auth-hero">
+      <div>
+        <div class="college-pill">
+          <span>🏛️</span>
+          <span>Shah &amp; Anchor Kutchhi Engineering College, Mumbai</span>
+        </div>
+        <h1>Second Year (SY) <span>Entrepreneurship Development</span> Laboratory</h1>
+        <p class="hero-sub">
+          An interactive, AI-mentored startup mindset &amp; venture-building platform designed for
+          Second Year (SY) Engineering students across all 8 SAKEC departments — combining theory,
+          real-world Indian &amp; global startup cases, gamified hands-on labs, and competency-gated mastery.
+        </p>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <strong>10 Gamified Startup Modules</strong>
+            <p>From Effectuation &amp; Empathy Radar to TAM Calculator, Lean Canvas, Unit Economics &amp; Pitch Arena.</p>
+          </div>
+          <div class="feature-card">
+            <strong>AI Mentor &amp; Multi-LLM Ready</strong>
+            <p>Supports SAKEC PARAM Shavak Deployed LLM, Groq, Google Gemini, OpenAI &amp; Built-in Offline Tutor.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Mastery-Gated Progression</strong>
+            <p>Unlock the next module by passing Scenario MCQs, 2-turn AI Reflection Journal &amp; Mindset SJT.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Live 6-Axis Mindset Radar</strong>
+            <p>Watch your Opportunity, Effectuation, Empathy, Risk, Resilience &amp; Networking grow with XP &amp; Ranks.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-hero-footer">
+        <div>Aligned with <strong>NISP 2019</strong>, <strong>NEP 2020</strong> &amp; <strong>SAKEC TBI</strong></div>
+        <div>Developed by <strong>Dr. Rohan Borgalli</strong></div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div style="text-align:center; margin-bottom:18px;">
+          <div style="font-size:0.78rem; font-weight:700; color:#b47b14; letter-spacing:0.05em; text-transform:uppercase;">
+            Shah &amp; Anchor Kutchhi Engineering College
+          </div>
+          <h2 style="font-size:1.35rem; color:#0b1f3a; margin-top:4px;">SY EDL Innovation Portal</h2>
+          <p style="font-size:0.84rem; color:#64748b;">Sign in or create your Second Year (SY) student account</p>
+        </div>
+
+        <div class="auth-tabs">
+          <button id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+          <button id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')">SY Student Sign Up</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label for="loginUsername">Username</label>
+            <input id="loginUsername" type="text" placeholder="e.g., sy.student or rohan.borgalli" required />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" placeholder="Enter your password" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Sign In to EDL Studio</button>
+          <div id="loginError" class="alert alert-error hidden"></div>
+        </form>
+
+        <!-- SY Student Registration Form -->
+        <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+          <div class="form-group">
+            <label for="regName">Full Name (SY Student)</label>
+            <input id="regName" type="text" placeholder="e.g., Riya Deshmukh" required />
+          </div>
+          <div class="form-group">
+            <label for="regDept">SAKEC Engineering Department</label>
+            <select id="regDept" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="regPrn">College PRN / Roll No.</label>
+              <input id="regPrn" type="text" placeholder="e.g., SY2026IT042" required />
+            </div>
+            <div class="form-group">
+              <label for="regDiv">Division</label>
+              <input id="regDiv" type="text" value="A" placeholder="A / B" required />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="regUsername">Choose Username</label>
+              <input id="regUsername" type="text" placeholder="no spaces" required />
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Password (min 6 chars)</label>
+              <input id="regPassword" type="password" placeholder="••••••" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gold btn-block">Create SY Account &amp; Start Module 1</button>
+          <div id="regError" class="alert alert-error hidden"></div>
+        </form>
+
+        <div class="demo-box">
+          <strong>Quick Demo Access:</strong><br />
+          • SY Student: <code>sy.student</code> / <code>SakecSY@2026</code><br />
+          • Admin (Dr. Rohan Borgalli): <code>rohan.borgalli</code> / <code>SakecEDL@2026</code><br />
+          • Faculty Mentor: <code>faculty.edl</code> / <code>SakecFac@2026</code>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MAIN AUTHENTICATED PLATFORM ==================== -->
+  <div id="appShell" class="hidden">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-block">
+          <div class="brand-crest">SAKEC</div>
+          <div>
+            <div class="brand-title">Shah &amp; Anchor Kutchhi Engineering College</div>
+            <div class="brand-sub">Second Year (SY) Entrepreneurship Development Lab &bull; Developed by Dr. Rohan Borgalli</div>
+          </div>
+        </div>
+
+        <nav class="nav-pills">
+          <button class="nav-pill active" data-view="journey" onclick="showView('journey')">Journey Map</button>
+          <button class="nav-pill" data-view="module" onclick="showView('module')">Active Module</button>
+          <button class="nav-pill" data-view="ai" onclick="showView('ai')">AI Engine</button>
+          <button class="nav-pill" data-view="leaderboard" onclick="showView('leaderboard')">Leaderboard</button>
+          <button id="navAdmin" class="nav-pill hidden" data-view="admin" onclick="showView('admin')">Faculty &amp; Admin</button>
+        </nav>
+
+        <div class="user-chip">
+          <span id="headerXp" class="xp-pill">0 XP &bull; Curious Explorer</span>
+          <button class="btn btn-outline btn-sm" onclick="logout()">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-wrap">
+      <!-- VIEW 1: JOURNEY MAP -->
+      <section id="view-journey">
+        <div class="dashboard-hero">
+          <div class="hero-summary-card">
+            <div>
+              <div style="font-size:0.8rem; color:#f0b43b; font-weight:700; letter-spacing:0.04em; text-transform:uppercase;">
+                SY Innovation Passport
+              </div>
+              <h2 id="dashWelcome">Welcome!</h2>
+              <div id="dashDept" class="hero-meta"></div>
+            </div>
+            <div>
+              <div class="stat-strip">
+                <div class="stat-box">
+                  <div id="statXp" class="val">0</div>
+                  <div class="lbl">Experience Points (XP)</div>
+                </div>
+                <div class="stat-box">
+                  <div id="statMods" class="val">0 / 10</div>
+                  <div class="lbl">Modules Mastered</div>
+                </div>
+                <div class="stat-box">
+                  <div id="statRank" class="val" style="font-size:1.05rem;">Curious Explorer</div>
+                  <div class="lbl">Innovation Rank</div>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div id="dashProgressFill" class="progress-fill" style="width:0%;"></div>
+              </div>
+              <div id="badgeStrip" style="margin-top:14px; display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+          </div>
+
+          <div class="radar-card">
+            <h3>Entrepreneurial Mindset Radar</h3>
+            <div class="sub">Grows dynamically as you pass Mindset SJTs &amp; master modules</div>
+            <div id="mindsetRadarSvg" style="width:100%; max-width:300px;"></div>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <h3>10-Module Competency-Gated Learning Path (SY Engineering)</h3>
+          <span style="font-size:0.84rem; color:#64748b;">Pass all 3 Mastery Gates in each module to unlock the next</span>
+        </div>
+        <div id="modulesGrid" class="modules-grid"></div>
+      </section>
+
+      <!-- VIEW 2: ACTIVE MODULE STUDIO -->
+      <section id="view-module" class="hidden">
+        <div class="studio-banner">
+          <div>
+            <div id="modBannerCode" style="font-size:0.78rem; color:#f0b43b; font-weight:700;"></div>
+            <h2 id="modBannerTitle" style="font-size:1.4rem; margin-top:2px;"></h2>
+            <div id="modBannerSub" style="font-size:0.88rem; color:rgba(255,255,255,0.82); margin-top:4px;"></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span id="modPolicyPill" class="xp-pill"></span>
+            <button class="btn btn-outline btn-sm" onclick="showView('journey')">← Back to Map</button>
+          </div>
+        </div>
+
+        <div class="studio-tabs">
+          <button class="studio-tab active" data-mtab="theory" onclick="switchModuleTab('theory')">1. Theory &amp; Real-World Cases</button>
+          <button class="studio-tab" data-mtab="game" onclick="switchModuleTab('game')">2. Gamified Hands-On Lab</button>
+          <button class="studio-tab" data-mtab="tutor" onclick="switchModuleTab('tutor')">3. AI Concept Tutor</button>
+          <button class="studio-tab" data-mtab="mcq" onclick="switchModuleTab('mcq')">4. Gate 1: Scenario MCQs</button>
+          <button class="studio-tab" data-mtab="gates" onclick="switchModuleTab('gates')">5. Gate 2 &amp; 3: Reflection + Mindset</button>
+        </div>
+
+        <!-- Tab 1: Theory -->
+        <div id="mtab-theory" class="card">
+          <div class="theory-grid">
+            <div>
+              <h3 style="color:#0b1f3a; margin-bottom:14px;">Core Concept Theory</h3>
+              <div id="theoryContainer"></div>
+            </div>
+            <div>
+              <h3 style="color:#0b1f3a; margin-bottom:14px;">Real-World Startup Examples</h3>
+              <div id="examplesContainer"></div>
+              <div style="margin-top:16px;">
+                <button class="btn btn-gold btn-block" onclick="switchModuleTab('game')">Proceed to Gamified Hands-On Lab →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Gamified Hands-On Lab -->
+        <div id="mtab-game" class="card hidden">
+          <div class="section-head">
+            <div>
+              <h3 id="gameTitle"></h3>
+              <p id="gameInstructions" style="font-size:0.88rem; color:#64748b; margin-top:4px;"></p>
+            </div>
+            <span class="xp-pill">+50 XP Hands-On Quest</span>
+          </div>
+          <div id="interactiveSimMount"></div>
+          <form id="gameForm" onsubmit="saveGamifiedLab(event)">
+            <div id="gameFieldsContainer"></div>
+            <button type="submit" class="btn btn-primary">Save Gamified Challenge &amp; Claim XP</button>
+          </form>
+          <div id="gameStatus"></div>
+        </div>
+
+        <!-- Tab 3: AI Concept Tutor -->
+        <div id="mtab-tutor" class="card hidden">
+          <div class="section-head">
+            <div>
+              <h3>AI Concept Tutor (Contextual to Current Module)</h3>
+              <p style="font-size:0.84rem; color:#64748b;">Ask doubts, request Mumbai/Indian startup analogies, or test your understanding.</p>
+            </div>
+            <span id="tutorEngineBadge" class="xp-pill" style="color:#0b1f3a; background:#fef6e4;"></span>
+          </div>
+          <div class="chip-row">
+            <button class="prompt-chip" onclick="quickTutor('Explain the core concept of this module with a Mumbai campus engineering example.')">Mumbai campus example</button>
+            <button class="prompt-chip" onclick="quickTutor('Share one common mistake SY engineering students make in this topic and how to avoid it.')">Common SY student mistake</button>
+            <button class="prompt-chip" onclick="quickTutor('Give me a quick 3-step challenge I can test this week around Chembur or SAKEC.')">3-step weekly challenge</button>
+          </div>
+          <div id="tutorChatBox" class="chat-box"></div>
+          <form onsubmit="sendTutorMessage(event)" style="display:flex; gap:10px;">
+            <input id="tutorInput" type="text" placeholder="Ask your AI Startup Mentor anything about this module..." required />
+            <button type="submit" class="btn btn-primary">Ask AI</button>
+          </form>
+        </div>
+
+        <!-- Tab 4: Gate 1 MCQs -->
+        <div id="mtab-mcq" class="card hidden">
+          <div class="section-head">
+            <div>
+              <h3>Gate 1: Scenario-Based Preparedness Check</h3>
+              <p style="font-size:0.86rem; color:#64748b;">Score at least 75% (3/4) to clear Gate 1. Wrong answers show targeted explanations so you can master &amp; retry.</p>
+            </div>
+            <span id="mcqStatusBadge" class="mod-status status-open">Pending</span>
+          </div>
+          <form id="mcqForm" onsubmit="submitMcqs(event)">
+            <div id="mcqContainer"></div>
+            <button type="submit" class="btn btn-primary">Submit Scenario Quiz</button>
+          </form>
+          <div id="mcqResult"></div>
+        </div>
+
+        <!-- Tab 5: Gate 2 Reflection + Gate 3 SJT -->
+        <div id="mtab-gates" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+          <!-- Gate 2 -->
+          <div class="card">
+            <div class="section-head">
+              <h3>Gate 2: AI Reflection Journal</h3>
+              <span id="reflStatusBadge" class="mod-status status-open">Pending</span>
+            </div>
+            <div id="reflPromptBox" class="example-card" style="margin-bottom:14px;"></div>
+            <div class="form-group">
+              <label for="reflEntry">Your Reflection (minimum 20 words)</label>
+              <textarea id="reflEntry" rows="5" placeholder="Reflect on what shifted in your thinking, connect to a real-world problem, and state one concrete next step..."></textarea>
+            </div>
+            <div id="reflFollowupWrap" class="hidden" style="margin-top:14px; padding:14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:12px;">
+              <div style="font-size:0.8rem; font-weight:700; color:#0369a1; margin-bottom:6px;">AI Socratic Follow-up Question:</div>
+              <p id="reflFollowupQ" style="font-size:0.9rem; color:#0f172a; margin-bottom:10px;"></p>
+              <label for="reflFollowupAns">Your Follow-up Response</label>
+              <textarea id="reflFollowupAns" rows="3" placeholder="Answer the mentor's follow-up with a specific, testable detail..."></textarea>
+            </div>
+            <div style="margin-top:12px;">
+              <button id="reflSubmitBtn" class="btn btn-primary" onclick="submitReflection()">Evaluate Reflection with AI</button>
+            </div>
+            <div id="reflResult"></div>
+          </div>
+
+          <!-- Gate 3 -->
+          <div class="card">
+            <div class="section-head">
+              <h3>Gate 3: Mindset Situational Judgment</h3>
+              <span id="sjtStatusBadge" class="mod-status status-open">Pending</span>
+            </div>
+            <div id="sjtScenarioBox" class="theory-block" style="margin-bottom:14px;"></div>
+            <div id="sjtOptionsContainer"></div>
+            <div class="form-row-2" style="margin-top:14px;">
+              <div class="form-group">
+                <label for="sjtBest">Select BEST Entrepreneurial Response</label>
+                <select id="sjtBest"></select>
+              </div>
+              <div class="form-group">
+                <label for="sjtWorst">Select WORST Response</label>
+                <select id="sjtWorst"></select>
+              </div>
+            </div>
+            <button class="btn btn-gold btn-block" onclick="submitSjt()">Submit Mindset Judgment &amp; Update Radar</button>
+            <div id="sjtResult"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: AI ENGINE CONFIGURATION -->
+      <section id="view-ai" class="hidden">
+        <div class="card" style="max-width:860px; margin:0 auto;">
+          <div class="section-head">
+            <div>
+              <h3>Multi-LLM AI Engine Settings</h3>
+              <p style="font-size:0.86rem; color:#64748b;">
+                Connect to SAKEC's <strong>PARAM Shavak Deployed LLM</strong>, <strong>Groq</strong>,
+                <strong>Google Gemini</strong>, <strong>OpenAI</strong>, a custom OpenAI-compatible server,
+                or use the <strong>Built-in Offline SAKEC AI</strong>.
+              </p>
+            </div>
+            <span id="platformAiSummary" class="xp-pill" style="color:#0b1f3a; background:#fef6e4;"></span>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="aiProvider">LLM Provider</label>
+              <select id="aiProvider" onchange="onProviderChange()">
+                <option value="param_shavak">PARAM Shavak Deployed LLM (SAKEC On-Premise)</option>
+                <option value="groq">Groq (Llama 3.3 / Qwen — Auto Discovery)</option>
+                <option value="gemini">Google Gemini (Auto Model Discovery)</option>
+                <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
+                <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+                <option value="builtin">Built-in Offline SAKEC AI (No Key Needed)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="aiModel">Model Name (leave blank for Auto-Discovery)</label>
+              <input id="aiModel" type="text" placeholder="e.g., llama3.3:70b, gemini-2.5-flash, gpt-4o-mini" />
+            </div>
+          </div>
+
+          <div id="aiBaseUrlGroup" class="form-group">
+            <label for="aiBaseUrl">Server Base URL (PARAM Shavak / Custom Endpoint)</label>
+            <input id="aiBaseUrl" type="text" placeholder="e.g., http://10.10.1.50:11434/v1 or https://param-shavak.sakec.ac.in/v1" />
+          </div>
+
+          <div id="aiKeyGroup" class="form-group">
+            <label for="aiApiKey">API Key (optional for local PARAM Shavak; required for Groq/Gemini/OpenAI)</label>
+            <input id="aiApiKey" type="password" placeholder="Paste API key (stored locally in your browser unless Admin saves platform-wide)" />
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
+            <button class="btn btn-primary" onclick="saveLocalAiConfig()">Save My Session Settings</button>
+            <button class="btn btn-outline" onclick="testAiConnection()">Test Live Connection</button>
+            <button id="btnSavePlatformAi" class="btn btn-gold hidden" onclick="savePlatformAiConfig()">Admin: Save as Platform-Wide Default</button>
+          </div>
+          <div id="aiTestResult"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LEADERBOARD -->
+      <section id="view-leaderboard" class="hidden">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>SAKEC SY Campus Innovation Leaderboard</h3>
+              <p style="font-size:0.84rem; color:#64748b;">Ranked by Experience Points (XP) and Modules Mastered across all 8 departments.</p>
+            </div>
+            <select id="lbDeptFilter" style="max-width:300px;" onchange="loadLeaderboard()">
+              <option value="">All 8 SAKEC Departments</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>SY Student</th>
+                  <th>Department</th>
+                  <th>Div</th>
+                  <th>Innovation Rank</th>
+                  <th>Modules Mastered</th>
+                  <th>Total XP</th>
+                </tr>
+              </thead>
+              <tbody id="lbBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: FACULTY & ADMIN ANALYTICS -->
+      <section id="view-admin" class="hidden">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>Faculty &amp; Admin SY Cohort Analytics</h3>
+              <p style="font-size:0.84rem; color:#64748b;">Monitor competency mastery, gamified lab engagement, AI reflections, and mindset growth. <span id="adminDbBadge" class="mod-status status-open" style="margin-left:8px;"></span></p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <select id="adminDeptFilter" style="max-width:280px;" onchange="loadAdminAnalytics()">
+                <option value="">All 8 SAKEC Departments</option>
+              </select>
+              <button class="btn btn-gold btn-sm" onclick="downloadAdminCsv()">Download CSV Report</button>
+            </div>
+          </div>
+
+          <div id="adminDeptCards" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:12px; margin-bottom:18px;"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SY Student</th>
+                  <th>PRN</th>
+                  <th>Department</th>
+                  <th>Rank &amp; XP</th>
+                  <th>Modules Mastered</th>
+                  <th>Labs Done</th>
+                  <th>Reflections</th>
+                  <th>Avg Mindset</th>
+                </tr>
+              </thead>
+              <tbody id="adminBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <strong>Shah &amp; Anchor Kutchhi Engineering College</strong> &mdash; Second Year (SY) Entrepreneurship Development Laboratory Platform &bull;
+      Developed by <strong>Dr. Rohan Borgalli</strong>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
